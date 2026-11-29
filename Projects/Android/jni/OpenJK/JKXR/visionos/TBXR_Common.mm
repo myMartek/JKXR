@@ -230,6 +230,15 @@ extern "C" void JKXR_Leistung_Bild(void);
 extern "C" void JKXR_Leistung_Auge(void *commandBuffer, void *color,
                                    const float *view, const float *projection,
                                    void *map, double x, double y, double w, double h);
+// Der Spielbereich (visionos/App/Sources/Room/RoomBoundary.swift): die Wand
+// oder das Ausblenden am Rand des vermessenen Raums. Ebenfalls in der App
+// definiert. JKXR_Raum_Bild bekommt einmal je Bild die Kopfpose
+// (origin_from_device, wie sie an cp_drawable_set_device_anchor ging) und sagt,
+// ob etwas zu zeichnen ist; dann folgt je Auge JKXR_Raum_Auge.
+extern "C" bool JKXR_Raum_Bild(const float *originFromDevice);
+extern "C" void JKXR_Raum_Auge(void *commandBuffer, void *color,
+                               const float *view, const float *projection,
+                               void *map, double x, double y, double w, double h);
 id<MTLCommandBuffer> gCommandBuffer = nil;
 
 /// Pro Auge die aus der Drawable importierten GL-Objekte. Sie gelten nur für
@@ -2324,6 +2333,32 @@ void TBXR_submitFrame()
             id<MTLRenderCommandEncoder> enc =
                 [gCommandBuffer renderCommandEncoderWithDescriptor:pass];
             [enc endEncoding];
+        }
+    }
+
+    // Der Spielbereich, ueber das fertige Bild beider Augen und unter der
+    // Leistungsanzeige: dieselbe Kamera wie der Compositor (gRawHeadTransform,
+    // die Pose aus cp_drawable_set_device_anchor) und derselbe Weg wie die
+    // Anzeige darunter. Solange niemand dem Rand nahe ist, kostet er einen Aufruf.
+    if (gRawHeadValid && JKXR_Raum_Bild((const float *)&gRawHeadTransform)) {
+        const size_t views = cp_drawable_get_view_count(gDrawable);
+        const size_t maps = cp_drawable_get_rasterization_rate_map_count(gDrawable);
+        for (size_t v = 0; v < views; ++v) {
+            id<MTLTexture> color = cp_drawable_get_color_texture(gDrawable, v);
+            if (!color) continue;
+            cp_view_t view = cp_drawable_get_view(gDrawable, v);
+            const simd_float4x4 deviceFromView = cp_view_get_transform(view);
+            const simd_float4x4 projection = cp_drawable_compute_projection(
+                gDrawable, cp_axis_direction_convention_right_up_back, v);
+            id<MTLRasterizationRateMap> map = maps == views
+                ? cp_drawable_get_rasterization_rate_map(gDrawable, v) : nil;
+            const MTLViewport viewport = cp_view_texture_map_get_viewport(
+                cp_view_get_view_texture_map(view));
+            JKXR_Raum_Auge((__bridge void *)gCommandBuffer, (__bridge void *)color,
+                           (const float *)&deviceFromView, (const float *)&projection,
+                           (__bridge void *)map,
+                           viewport.originX, viewport.originY,
+                           viewport.width, viewport.height);
         }
     }
 

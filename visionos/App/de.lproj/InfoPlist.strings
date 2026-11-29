@@ -3,4 +3,7 @@
 "NSAccessoryTrackingUsageDescription" = "JKXR verfolgt die Position deiner Controller, damit deine Hände im Spiel dort sind, wo du sie tatsächlich hältst.";
 
 /* Erscheint, wenn die App die Umgebungserfassung anfragt (Kopf- und Controllerpose). */
-"NSWorldSensingUsageDescription" = "Kopf- und Controllerposition für das Spiel im Immersive Space.";
+"NSWorldSensingUsageDescription" = "Kopf- und Controllerposition für das Spiel im Immersive Space. Beim Vermessen des Raums findet die App Wände, Möbel und freien Boden für den Spielbereich.";
+
+/* Erscheint, wenn das Vermessen des Raums die Handerfassung anfragt (Sources/Room). */
+"NSHandsTrackingUsageDescription" = "Beim Vermessen des Raums kannst du den Spielbereich mit der Hand auf den Boden zeichnen.";

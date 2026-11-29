@@ -12,6 +12,8 @@
 #     KLEPTON_DISPLAY_OVERRIDE / KLEPTON_DISPLAY_SUFFIX   the app's name (optional)
 #     KLEPTON_EVA=0      a free team: leave out the extended-virtual-addressing entitlement. JKXR never asks for
 #                        it, so there is nothing to leave out
+#     KLEPTON_ROOM_GUARD 1 or 0: whether the play area (Measure room, the edge in the game) is on from the start
+#                        (AVP Play's setting for new games; Info.plist KLRoomGuardDefault, what is chosen in the app wins)
 #     KL_SKIP_STAGE=1    AVP Play copies the game data itself afterwards
 #   and it takes exit status 0 together with the line BUILD SUCCEEDED as success. A line starting with
 #   `!! install FAILED:` means built but not installed; `!! signing:` a signing problem; anything else a build failure.
@@ -156,6 +158,8 @@ set -- -project "$REPO/visionos/App/JKXR.xcodeproj" -scheme JKXR -configuration 
 [ -z "$ICONARG" ] || set -- "$@" "$ICONARG"
 [ -z "${KLEPTON_APP_VERSION:-}" ] || set -- "$@" "MARKETING_VERSION=$KLEPTON_APP_VERSION"
 [ -z "${KLEPTON_APP_BUILD:-}" ] || set -- "$@" "CURRENT_PROJECT_VERSION=$KLEPTON_APP_BUILD"
+# The play area: 1 on from the start, 0 off until switched on in the app. Anything else leaves the app's default (on).
+case "${KLEPTON_ROOM_GUARD:-}" in 0|1) set -- "$@" "JKXR_ROOM_GUARD=$KLEPTON_ROOM_GUARD";; esac
 
 # xcodebuild's own "** BUILD SUCCEEDED **" goes to the log, not to AVP Play: that line means success only at the
 # very end, after the install.

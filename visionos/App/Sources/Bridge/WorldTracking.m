@@ -384,3 +384,69 @@ void TBXR_visionOS_StartAccessoryTracking(void)
             usingBlock:^(NSNotification *note) { scheduleRebuild(); }];
     }
 }
+
+// ---------------------------------------------------------------------------
+// Für den Spielbereich (Sources/Room/RoomBoundary.swift): wo die Controller
+// gerade sind, im Ursprung von ARKit (derselbe, in dem die Kopfpose und der
+// vermessene Raum liegen). Nur die Lage der Anker, ohne Griffversatz — dem Rand
+// geht es um ein paar Zentimeter über dem Boden, nicht um die Handhaltung.
+// Schreibt höchstens `max` Punkte zu je drei Zahlen und gibt deren Anzahl zurück.
+// ---------------------------------------------------------------------------
+
+int TBXR_visionOS_ControllerPositions(float *xyz, int max)
+{
+    ar_accessory_tracking_provider_t tracking = sAccessory;
+    if (!tracking || !xyz || max <= 0) return 0;
+    ar_accessory_anchors_t anchors = ar_accessory_tracking_provider_get_latest_anchors(tracking);
+    if (!anchors) return 0;
+    __block int n = 0;
+    ar_accessory_anchors_enumerate_anchors(anchors, ^bool(ar_accessory_anchor_t a) {
+        if (n >= max) return false;
+        if (!ar_accessory_anchor_is_tracked(a)) return true;
+        const simd_float4x4 m = ar_accessory_anchor_get_origin_from_anchor_transform(a);
+        xyz[3 * n] = m.columns[3].x;
+        xyz[3 * n + 1] = m.columns[3].y;
+        xyz[3 * n + 2] = m.columns[3].z;
+        ++n;
+        return true;
+    });
+    return n;
+}
+
+// ---------------------------------------------------------------------------
+// Für den Spielbereich: die Weltanker dieser App, wie sie der Provider des
+// Spiels zurückbringt. Einer davon ist der des vermessenen Raums
+// (Sources/Room/KleptonRoomStore.swift, KLRoomStore.anchors); RoomBoundary.swift
+// erkennt ihn an seiner Kennung. Erst alle vorhandenen, dann jede Änderung.
+// Der Rückruf ist JKXR_Raum_Anker in RoomBoundary.swift.
+// ---------------------------------------------------------------------------
+
+extern void JKXR_Raum_Anker(const uint8_t *uuid, const float *originFromAnchor, bool tracked, bool removed);
+
+static void raumAnker(ar_world_anchors_t anchors, bool removed)
+{
+    if (!anchors) return;
+    ar_world_anchors_enumerate_anchors(anchors, ^bool(ar_world_anchor_t a) {
+        uuid_t id;
+        ar_world_anchor_get_identifier(a, id);
+        const simd_float4x4 m = ar_world_anchor_get_origin_from_anchor_transform(a);
+        JKXR_Raum_Anker(id, (const float *)&m, ar_trackable_anchor_is_tracked((ar_trackable_anchor_t)a), removed);
+        return true;
+    });
+}
+
+void TBXR_visionOS_WatchWorldAnchors(void)
+{
+    ar_world_tracking_provider_t provider = sProvider;
+    if (!provider) return;
+    dispatch_queue_t q = dispatch_queue_create("jkxr.raum.anker", DISPATCH_QUEUE_SERIAL);
+    ar_world_tracking_provider_set_anchor_update_handler(provider, q,
+        ^(ar_world_anchors_t added, ar_world_anchors_t updated, ar_world_anchors_t removed) {
+            raumAnker(added, false);
+            raumAnker(updated, false);
+            raumAnker(removed, true);
+        });
+    ar_world_tracking_provider_copy_all_world_anchors(provider, ^(ar_world_anchors_t all) {
+        dispatch_async(q, ^{ raumAnker(all, false); });
+    });
+}

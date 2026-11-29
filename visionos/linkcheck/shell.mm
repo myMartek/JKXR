@@ -29,6 +29,10 @@ extern "C" void JKXR_Leistung_Bild(void) {}
 extern "C" int JKXR_Leistung_Tasten(bool links, bool rechts, double) { return (links ? 1 : 0) | (rechts ? 2 : 0); }
 extern "C" void JKXR_Leistung_Auge(void *, void *, const float *, const float *, void *,
                                    double, double, double, double) {}
+// Der Spielbereich (Sources/Room/RoomBoundary.swift): nichts zu zeichnen.
+extern "C" bool JKXR_Raum_Bild(const float *) { return false; }
+extern "C" void JKXR_Raum_Auge(void *, void *, const float *, const float *, void *,
+                               double, double, double, double) {}
 
 // BEIDE Tabellen anfassen, sonst prüft der Link nur einen Spielsatz. Genau das
 // soll er ja beantworten: ob Outcast und Academy zusammen ein Programm ergeben.

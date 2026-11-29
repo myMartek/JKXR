@@ -123,6 +123,22 @@ targets:
         # wortlos — die Anfrage erreicht den Nutzer gar nicht erst.
         INFOPLIST_KEY_NSWorldSensingUsageDescription: >-
           Head and controller position for playing in the immersive space.
+          Measuring the room finds its walls, furniture and free floor for the play area.
+
+        # Nur beim Vermessen des Raums (Sources/Room/KleptonRoomSpace.swift):
+        # dort zeichnet man den Spielbereich auch mit der Hand. Ohne Zweck
+        # fragt die App gar nicht erst.
+        INFOPLIST_KEY_NSHandsTrackingUsageDescription: >-
+          While the room is measured, your hand can draw the play area on the floor.
+
+        # Der Spielbereich (Sources/Room, aus Klepton): von Anfang an an ("0":
+        # aus, bis er in der App eingeschaltet wird; Info.plist
+        # KLRoomGuardDefault). AVP Play setzt ihn auf der Kommandozeile von
+        # xcodebuild (tools/avpplay_toolchain/visionos/run.sh).
+        JKXR_ROOM_GUARD: "1"
+        # Die Raeume, die sich alle Spiele von AVP Play teilen: die
+        # Schluesselbundgruppe "<Team>.avpplay.shared" (JKXR.entitlements).
+        CODE_SIGN_ENTITLEMENTS: JKXR.entitlements
 
         # Erzeugt UIApplicationSceneManifest mit UIApplicationSupportsMultipleScenes.
         # Ohne diesen Eintrag weiß visionOS nicht, dass die App neben dem Fenster

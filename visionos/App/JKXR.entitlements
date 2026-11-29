@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  keychain-access-groups: der Spielbereich (Sources/Room/KleptonRoomStore.swift, aus Klepton). Jedes Spiel von AVP
+  Play wird mit demselben Team signiert, und dessen Profile erlauben seinen Apps ohnehin "<Team>.*". Deshalb braucht
+  "<Team>.avpplay.shared" nichts im Apple-Portal, geht auch mit einem kostenlosen Team (Klepton: visionos/
+  Klepton.entitlements) und ist der Weg, auf dem alle Spiele die vermessenen Raeume teilen. Die eigene Gruppe der App
+  steht ZUERST: dorthin schreibt der Schluesselbund alles ohne eigene Gruppe, wie bisher.
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+		<string>$(AppIdentifierPrefix)avpplay.shared</string>
+	</array>
+</dict>
+</plist>
