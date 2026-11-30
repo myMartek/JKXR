@@ -198,6 +198,20 @@ private struct ControllerStand: View {
 /// niemand liest.
 struct ContentView: View {
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
+    @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
+
+    // Der Spielbereich (Sources/Room, aus Klepton: KleptonApp.swift BootView,
+    // startOrCheckRoom/openRoom; wie im Skyrim-VR-Port VXStartView.swift): der
+    // Zustand des Raum-Space, "noch kein Spielbereich", und die beiden
+    // Einstellungen, denen "Raum vermessen" folgt.
+    @ObservedObject private var roomFlow = KLRoomFlow.shared
+    @State private var roomMissing = false
+    @State private var roomFailed = ""
+    /// Welches Spiel nach der Raumpruefung startet (die TestFlight-Fassung hat zwei Startknoepfe).
+    @State private var roomStartDemo = false
+    @AppStorage(KLRoomGuard.enabledKey) private var roomOn = KLRoomGuard.installDefault
+    @AppStorage(KLRoomGuard.styleKey) private var roomStyle = KLRoomGuard.Style.roomscale.rawValue
+    private var canMeasureRoom: Bool { _ = roomOn; _ = roomStyle; return KLRoomGuard.enabled && KLRoomGuard.style == .roomscale }
 
     /// Das Startfenster schließen, sobald das Spiel läuft.
     ///
@@ -283,6 +297,24 @@ struct ContentView: View {
                             + "Downloading it again takes a while.",
                            "\(groesse(loeschKandidat?.groesse ?? 0)) werden entfernt. "
                             + "Erneut zu laden dauert."))
+        }
+        // Die Raumpruefung vor dem Start: erkannt, vermessen und gesichert, oder
+        // stationaer gewaehlt -- dann startet das Spiel. Der Raum-Space muss weg
+        // sein, bevor der des Spiels aufgeht (Klepton, 2026-10-17: sonst schlug
+        // das Oeffnen fehl).
+        .onChange(of: roomFlow.phase) { _, phase in
+            switch phase {
+            case .done(let outcome):
+                guard roomFlow.purpose == .check, [.saved, .recognised, .stationary].contains(outcome) else { return }
+                roomMissing = false
+                Task {
+                    await dismissImmersiveSpace()
+                    try? await Task.sleep(for: .milliseconds(300))
+                    await startGame(demo: roomStartDemo)
+                }
+            case .failed(let message): roomFailed = message
+            default: break
+            }
         }
         .onChange(of: spiel) { _, neu in
             progress = nil
@@ -436,7 +468,20 @@ struct ContentView: View {
                     Label(Sprache.t("Settings", "Einstellungen"), systemImage: "gearshape")
                 }
                 .controlSize(.extraLarge)
+                .disabled(roomFlow.active)
+                // Neben den Einstellungen, wie eine Quest vor einem Spiel nach
+                // ihrer Grenze fragt; ausgegraut statt ausgeblendet.
+                Button { openRoom(.setup) } label: {
+                    Label(Sprache.t("Measure room", "Raum vermessen"), systemImage: "square.dashed")
+                }
+                .controlSize(.extraLarge)
+                .disabled(!canMeasureRoom || roomFlow.active)
             }
+            // Raumgroesse / stationaer / aus und Wand / Ausblenden, ohne in die
+            // Einstellungen zu muessen.
+            RoomQuickSettings()
+                .disabled(roomFlow.active)
+            roomStatus
             if Self.startbild == nil { Spacer() }
         }
         .padding(40)
@@ -452,7 +497,7 @@ struct ContentView: View {
         let st = stand[s] ?? .missing
         return Button {
             spiel = s
-            Task { await startGame(demo: st.istDemo) }
+            startOrCheckRoom(demo: st.istDemo)
         } label: {
             Label(Spiel.fest != nil ? Sprache.t("Start", "Start") : s.name,
                   systemImage: "play.fill")
@@ -460,7 +505,7 @@ struct ContentView: View {
         }
         .buttonStyle(.borderedProminent).tint(.white).controlSize(.extraLarge)
         .foregroundStyle(st.startbereit ? Color.black : Color.secondary)
-        .disabled(!st.startbereit)
+        .disabled(!st.startbereit || roomFlow.active)
     }
 
     private var untertitel: String {
@@ -708,6 +753,20 @@ struct ContentView: View {
 
                     Divider().frame(maxWidth: 460)
 
+                    // Der Spielbereich (Sources/Room/KleptonRoomSpace.swift
+                    // RoomSettingsView, aus Klepton): einmal vermessen, in jedem
+                    // Spiel bekannt, das AVP Play installiert. "Raum vermessen"
+                    // fuehrt zurueck zur Startkarte, die den Raum-Space oeffnet.
+                    RoomSettingsView(measure: {
+                        zeigeEinstellungen = false
+                        aktualisiereStand()
+                        openRoom(.setup)
+                    })
+                    .disabled(roomFlow.active)
+                    .frame(maxWidth: 460)
+
+                    Divider().frame(maxWidth: 460)
+
                     HStack(spacing: 12) {
                         Button(Sprache.t("Choose files…", "Dateien auswählen…")) { importing = true }
                         Button(Sprache.t("Open in Files", "In Dateien öffnen")) { AssetStore.revealInFiles(spiel) }
@@ -735,6 +794,80 @@ struct ContentView: View {
                     }
                 }
             }
+        }
+    }
+
+    // MARK: - Spielbereich
+
+    /// Starten, wo der Spielbereich an ist, erst nach dem Raum: kein Spiel ohne
+    /// Spielbereich fuer den Raum, in dem man steht (wie in jedem Klepton-Spiel).
+    /// Die Demo-Welt fuers App-Review geht denselben Weg.
+    private func startOrCheckRoom(demo: Bool) {
+        guard !roomFlow.active else { return }
+        roomStartDemo = demo
+        guard KLRoomGuard.enabled else { Task { await startGame(demo: demo) }; return }
+        if KLRoomGuard.style == .stationary {
+            roomLog("[room] Start: stationary play area — no room check")
+            Task { await startGame(demo: demo) }
+            return
+        }
+        if KLRoomStore.load().isEmpty {
+            roomMissing = true
+            roomLog("[room] Start: no play area measured yet — asked for one first")
+            return
+        }
+        openRoom(.check)
+    }
+
+    private func openRoom(_ purpose: KLRoomFlow.Purpose) {
+        guard !roomFlow.active else { return }
+        roomFailed = ""
+        roomFlow.begin(purpose)
+        Task {
+            let r = await openImmersiveSpace(id: KLRoomFlow.spaceID)
+            roomLog("[room] openImmersiveSpace(room) -> \(r)")
+            if case .opened = r { return }
+            roomFlow.close()
+            roomFailed = Sprache.t("The room space could not be opened. Close the app and open it again.",
+                                   "Der Raum konnte nicht geöffnet werden. App schließen und wieder öffnen.")
+        }
+    }
+
+    @ViewBuilder private var roomStatus: some View {
+        if roomFlow.active && roomFlow.quiet {
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text(Sprache.t("Finding the room …", "Raum wird erkannt …")).font(.callout).foregroundStyle(.secondary)
+                }
+                HStack(spacing: 14) {
+                    Button(Sprache.t("Play stationary / seated", "Stationär / sitzend spielen")) { roomFlow.useStationary() }
+                    Button(Sprache.t("Cancel", "Abbrechen"), role: .cancel) { roomFlow.cancel() }
+                }
+                .controlSize(.small)
+            }
+        } else if roomFlow.active {
+            Label(Sprache.t("The room is being measured — follow the card in the room.",
+                            "Der Raum wird vermessen – folge der Karte im Raum."),
+                  systemImage: "square.dashed")
+                .font(.callout).foregroundStyle(.secondary)
+        } else if roomMissing {
+            VStack(spacing: 10) {
+                Label(Sprache.t("There is no play area yet. Set one up first — once, for all games — then the game starts.",
+                                "Es gibt noch keinen Spielbereich. Leg zuerst einen an – einmal, für alle Spiele –, dann startet das Spiel."),
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.headline).foregroundStyle(.yellow).multilineTextAlignment(.center)
+                HStack(spacing: 14) {
+                    Button(Sprache.t("Set up the play area", "Spielbereich anlegen")) { openRoom(.check) }.buttonStyle(.borderedProminent)
+                    Button(Sprache.t("Play stationary / seated", "Stationär / sitzend spielen")) {
+                        KLRoomGuard.setStyle(.stationary)
+                        roomMissing = false
+                        Task { await startGame(demo: roomStartDemo) }
+                    }
+                }
+            }
+        } else if !roomFailed.isEmpty {
+            Text(roomFailed).font(.callout).foregroundStyle(.yellow).multilineTextAlignment(.center)
         }
     }
 

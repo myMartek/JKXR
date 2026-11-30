@@ -157,5 +157,11 @@ struct JKXRApp: App {
         // Gilt nur fuer den Immersive Space; im Startfenster bleiben sie
         // sichtbar, dort bedient man ja mit Blick und Fingertipp.
         .upperLimbVisibility(.hidden)
+
+        // "Raum vermessen" und die Raumpruefung vor dem Start (Sources/Room/
+        // KleptonRoomSpace.swift, aus Klepton): ein gemischter Space fuer sich,
+        // der wieder zu ist, bevor der des Spiels aufgeht (ContentView).
+        ImmersiveSpace(id: KLRoomFlow.spaceID) { KleptonRoomSpace() }
+            .immersionStyle(selection: .constant(.mixed), in: .mixed)
     }
 }

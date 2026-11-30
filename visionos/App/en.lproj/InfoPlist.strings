@@ -3,4 +3,7 @@
 "NSAccessoryTrackingUsageDescription" = "JKXR tracks your controllers so that your hands appear in the game where you are actually holding them.";
 
 /* Shown when the app asks for world sensing (head and controller pose). */
-"NSWorldSensingUsageDescription" = "Head and controller position for playing in the immersive space.";
+"NSWorldSensingUsageDescription" = "Head and controller position for playing in the immersive space. Measuring the room finds its walls, furniture and free floor for the play area.";
+
+/* Shown when measuring the room asks for hand tracking (Sources/Room). */
+"NSHandsTrackingUsageDescription" = "While the room is measured, your hand can draw the play area on the floor.";

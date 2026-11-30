@@ -32,6 +32,14 @@ void TBXR_visionOS_StartAccessoryTracking(void);
 /// Das GCDevice einer Hand (0 = links, 1 = rechts), Händigkeit von ARKit.
 void *TBXR_visionOS_GetSpatialDevice(int hand);
 
+/// Wo die verfolgten Controller sind (ARKits Ursprung), höchstens `max` Punkte
+/// zu je x, y, z. Für den Spielbereich (Sources/Room/RoomBoundary.swift).
+int TBXR_visionOS_ControllerPositions(float *xyz, int max);
+
+/// Meldet die Weltanker dieser App an JKXR_Raum_Anker (RoomBoundary.swift):
+/// erst die vorhandenen, dann jede Änderung. Einmal, sobald das Spiel läuft.
+void TBXR_visionOS_WatchWorldAnchors(void);
+
 #ifdef __cplusplus
 }
 #endif

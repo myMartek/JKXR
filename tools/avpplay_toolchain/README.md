@@ -55,9 +55,19 @@ Both are kept in `build-visionos/avpplay-tools`, beside the rest of the build.
 
 ## Signing
 
-The app asks for no entitlement beyond what every signed app has. A free Apple team can therefore sign it: AVP
-Play's switch for free teams, which leaves out extended virtual addressing, is accepted and has nothing to leave
-out. Its profiles run out after seven days; AVP Play signs installed games again before that.
+The app asks for one entitlement beyond what every signed app has: the keychain group `<team>.avpplay.shared`,
+in which every game AVP Play installs keeps the rooms measured for the play area (`visionos/App/JKXR.entitlements`).
+A team's profiles allow its apps `<team>.*` anyway, so a free Apple team can sign it too: AVP Play's switch for free
+teams, which leaves out extended virtual addressing, is accepted and has nothing to leave out. Its profiles run out after seven days; AVP Play signs installed games again before that.
+
+## The play area
+
+As in every game AVP Play installs: the room is measured once ("Measure room" beside Settings on the start card)
+and shared by all games through the keychain group above; Start checks the room first, or plays stationary. Near
+the edge the game shows a see-through wall (JKXR's space is a full one, so "Fade out" shows the wall too). The
+files are Klepton's (MIT, `third_party/klepton/LICENSE`), copied into `visionos/App/Sources/Room`; the edge is drawn
+over each eye's finished picture (`RoomBoundary.swift`, called from `TBXR_submitFrame`). AVP Play's setting for new
+games reaches the app as `KLEPTON_ROOM_GUARD` (1 on, 0 off until switched on in the app).
 
 ## Using a checkout as the toolchain
 

@@ -68,6 +68,15 @@
 	     App beide Spiele und laesst waehlen. Gelesen in Spiel.fest. -->
 	<key>JKXRGame</key>
 	<string>$(JKXR_GAME)</string>
+	<!-- Der Spielbereich (Sources/Room, aus Klepton). KLRoomGuardDefault: ob er
+	     von Anfang an an ist, "1" oder "0"; AVP Play setzt JKXR_ROOM_GUARD aus
+	     seiner Einstellung fuer neue Spiele (run.sh, KLEPTON_ROOM_GUARD), was in
+	     der App gewaehlt wird, gilt danach. KLSharedKeychainGroup: die Raeume,
+	     die sich alle Spiele von AVP Play teilen (siehe JKXR.entitlements). -->
+	<key>KLRoomGuardDefault</key>
+	<string>$(JKXR_ROOM_GUARD)</string>
+	<key>KLSharedKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)avpplay.shared</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 
